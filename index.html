@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f1">
+  <title>State Capital Quiz</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="state-map-data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#main" aria-label="State Capital Quiz home">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>STATE CAPITALS</span>
+      </a>
+      <span class="prototype-tag"><span class="status-dot" aria-hidden="true"></span> QUICK PRACTICE</span>
+    </header>
+
+    <section class="intro" id="main" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">GEOGRAPHY · UNITED STATES</p>
+        <h1 id="page-title">Name the capital.</h1>
+        <p class="intro-copy">A quick practice round for your state capital knowledge.</p>
+      </div>
+      <div class="round-chip"><span class="round-chip-icon" aria-hidden="true">✳</span> 10 states · random order</div>
+    </section>
+
+    <section class="quiz-card" aria-label="State capital question">
+      <div class="map-column">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">THE UNITED STATES</p>
+            <h2>Find the highlighted state</h2>
+          </div>
+          <span class="state-count"><span class="count-number">50</span> states</span>
+        </div>
+
+        <div class="map-frame">
+          <svg class="map-svg" id="state-map" viewBox="0 0 800 500" role="img" aria-labelledby="map-title">
+            <title id="map-title">Map of the United States with the current state highlighted</title>
+          </svg>
+          <div class="map-legend" aria-label="Map legend">
+            <span><i class="legend-swatch legend-current" aria-hidden="true"></i> Current state</span>
+            <span><i class="legend-swatch legend-unanswered" aria-hidden="true"></i> Not answered</span>
+            <span class="legend-result" hidden><i class="legend-swatch legend-correct" aria-hidden="true"></i> Correct</span>
+            <span class="legend-result" hidden><i class="legend-swatch legend-incorrect" aria-hidden="true"></i> Incorrect</span>
+          </div>
+        </div>
+        <p class="map-caption">Alaska and Hawaii are shown in insets. State boundaries: U.S. Census Bureau.</p>
+      </div>
+
+      <div class="question-column">
+        <div class="question-topline">
+          <span class="question-label">YOUR QUESTION</span>
+          <span class="step-indicator"><span class="step-current">01</span><span class="step-divider">/</span>10</span>
+        </div>
+        <div class="state-prompt">
+          <span class="prompt-kicker">What is the capital of</span>
+          <h2 id="question-title">Oregon<span class="question-mark">?</span></h2>
+          <p class="prompt-hint">Type the city name below.</p>
+        </div>
+
+        <form id="answer-form" class="answer-form" autocomplete="off">
+          <label for="capital-answer">Capital city</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">⌕</span>
+              <input id="capital-answer" name="answer" type="text" placeholder="Type a capital city" spellcheck="false" autocapitalize="words" required aria-describedby="answer-help answer-feedback">
+          </div>
+          <p id="answer-help" class="field-hint">Spelling and capitalization don’t have to be perfect.</p>
+          <button class="submit-button" type="submit">Check answer <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="answer-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <button class="reset-button" id="next-state" type="button">Continue to next state <span aria-hidden="true">→</span></button>
+        <section id="round-complete" class="round-complete" role="status" aria-live="polite" hidden>
+          <p class="score-eyebrow">FINAL SCORE</p>
+          <p id="final-score" class="score-number">0 / 10</p>
+          <p id="score-note" class="score-note">Correct answers</p>
+        </section>
+
+        <div class="card-footnote"><span class="footnote-icon" aria-hidden="true">✦</span> Take your time. Every great map reader starts somewhere.</div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>10 STATES · ONE AT A TIME</span>
+      <span class="footer-right">Built for curious minds <span aria-hidden="true">↗</span></span>
+    </footer>
+  </main>
+</body>
+</html>
