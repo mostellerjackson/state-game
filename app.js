@@ -2,12 +2,15 @@
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const map = document.querySelector('#state-map');
 const form = document.querySelector('#answer-form');
+const questionCountSelect = document.querySelector('#question-count');
 const answerInput = document.querySelector('#capital-answer');
 const feedback = document.querySelector('#answer-feedback');
 const nextButton = document.querySelector('#next-state');
 const completeMessage = document.querySelector('#round-complete');
 const submitButton = form.querySelector('.submit-button');
 const questionTitle = document.querySelector('#question-title');
+const stepTotal = document.querySelector('#step-total');
+const roundSizeLabel = document.querySelector('#round-size');
 const statePaths = new Map();
 const stateLabels = new Map();
 
@@ -36,7 +39,7 @@ function svgElement(name, attributes = {}) {
   return element;
 }
 
-// Draw all 50 state outlines, then add abbreviations where they fit clearly.
+// Draw all 50 state outlines.
 for (const state of states) {
   const path = svgElement('path', {
     class: 'state-shape',
@@ -51,17 +54,150 @@ for (const state of states) {
   statePaths.set(state.abbr, path);
 }
 
-for (const state of states) {
-  const box = statePaths.get(state.abbr).getBBox();
-  if (box.width < 12 || box.height < 10) continue;
+function getStatePolygons(pathData) {
+  const tokens = pathData.match(/[MLZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:e[-+]?\d+)?/gi) || [];
+  const polygons = [];
+  let points = [];
+  let command = '';
 
-  let x = box.x + box.width / 2;
-  let y = box.y + box.height / 2 + 3;
-  if (state.abbr === 'AK') { x = 136; y = 424; }
-  if (state.abbr === 'HI') { x = 320; y = 428; }
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (/^[MLZ]$/i.test(token)) {
+      command = token.toUpperCase();
+      if (command === 'M' && points.length >= 3) {
+        polygons.push(points);
+        points = [];
+      } else if (command === 'Z') {
+        if (points.length >= 3) polygons.push(points);
+        points = [];
+        command = '';
+      }
+      continue;
+    }
+
+    if (command === 'M' || command === 'L') {
+      points.push({ x: Number(token), y: Number(tokens[index + 1]) });
+      index += 1;
+      command = 'L';
+    }
+  }
+
+  if (points.length >= 3) polygons.push(points);
+  return polygons;
+}
+
+function polygonArea(points) {
+  let doubleArea = 0;
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    const next = points[(index + 1) % points.length];
+    doubleArea += point.x * next.y - next.x * point.y;
+  }
+  return Math.abs(doubleArea) / 2;
+}
+
+function polygonCentroid(points) {
+  let doubleArea = 0;
+  let xTotal = 0;
+  let yTotal = 0;
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    const next = points[(index + 1) % points.length];
+    const cross = point.x * next.y - next.x * point.y;
+    doubleArea += cross;
+    xTotal += (point.x + next.x) * cross;
+    yTotal += (point.y + next.y) * cross;
+  }
+  if (Math.abs(doubleArea) < 0.001) return null;
+  return { x: xTotal / (3 * doubleArea), y: yTotal / (3 * doubleArea) };
+}
+
+function pointInPolygon(point, points) {
+  let inside = false;
+  for (let index = 0, previous = points.length - 1; index < points.length; previous = index, index += 1) {
+    const currentPoint = points[index];
+    const previousPoint = points[previous];
+    const crossesEdge = (currentPoint.y > point.y) !== (previousPoint.y > point.y);
+    if (crossesEdge && point.x < ((previousPoint.x - currentPoint.x) * (point.y - currentPoint.y))
+      / (previousPoint.y - currentPoint.y) + currentPoint.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function distanceToPolygonEdge(point, points) {
+  let closestDistance = Infinity;
+  for (let index = 0; index < points.length; index += 1) {
+    const start = points[index];
+    const end = points[(index + 1) % points.length];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const edgeLengthSquared = dx * dx + dy * dy;
+    const fraction = edgeLengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+      ((point.x - start.x) * dx + (point.y - start.y) * dy) / edgeLengthSquared));
+    const nearestX = start.x + fraction * dx;
+    const nearestY = start.y + fraction * dy;
+    closestDistance = Math.min(closestDistance, Math.hypot(point.x - nearestX, point.y - nearestY));
+  }
+  return closestDistance;
+}
+
+function interiorPolygonCenter(points) {
+  const centroid = polygonCentroid(points);
+  if (centroid && pointInPolygon(centroid, points)) return centroid;
+
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  let bestPoint = null;
+  let bestDistance = -1;
+  const gridSize = 24;
+
+  for (let row = 0; row <= gridSize; row += 1) {
+    for (let column = 0; column <= gridSize; column += 1) {
+      const point = {
+        x: minX + ((maxX - minX) * column) / gridSize,
+        y: minY + ((maxY - minY) * row) / gridSize
+      };
+      if (!pointInPolygon(point, points)) continue;
+      const distance = distanceToPolygonEdge(point, points);
+      if (distance > bestDistance) {
+        bestPoint = point;
+        bestDistance = distance;
+      }
+    }
+  }
+
+  return bestPoint || centroid || { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+}
+
+function stateLabelCenter(state, path) {
+  if (state.abbr === 'AK') return { x: 136, y: 424 };
+  if (state.abbr === 'HI') return { x: 320, y: 428 };
+
+  const polygons = getStatePolygons(state.d);
+  const mainPolygon = polygons.reduce((largest, polygon) => (
+    !largest || polygonArea(polygon) > polygonArea(largest) ? polygon : largest
+  ), null);
+  if (mainPolygon) return interiorPolygonCenter(mainPolygon);
+
+  const box = path.getBBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+// Place each abbreviation at the center of its main land area.
+for (const state of states) {
+  const path = statePaths.get(state.abbr);
+  const box = path.getBBox();
+  const { x, y } = stateLabelCenter(state, path);
+  const labelClass = box.width < 14 || box.height < 12 ? 'state-label state-label-small' : 'state-label';
 
   const label = svgElement('text', {
-    class: 'state-label',
+    class: labelClass,
     x: x.toFixed(1),
     y: y.toFixed(1)
   });
@@ -83,7 +219,7 @@ function normalizeAnswer(answer) {
   return answer.trim().toLocaleLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
 }
 
-const roundStates = shuffle(states).slice(0, 10);
+let roundStates = [];
 let currentIndex = 0;
 let correctCount = 0;
 
@@ -99,7 +235,7 @@ function setStateStatus(stateCode, status) {
   }
 }
 
-function showCurrentState() {
+function showCurrentState({ focusAnswer = true } = {}) {
   const state = roundStates[currentIndex];
   document.querySelectorAll('.state-shape.current').forEach((path) => path.classList.remove('current'));
   document.querySelectorAll('.state-label.current').forEach((label) => label.classList.remove('current'));
@@ -119,7 +255,30 @@ function showCurrentState() {
   feedback.className = 'feedback';
   feedback.textContent = '';
   nextButton.classList.remove('visible');
-  answerInput.focus();
+  if (focusAnswer) answerInput.focus();
+}
+
+function startRound({ focusAnswer = true } = {}) {
+  roundStates = shuffle(states).slice(0, Number(questionCountSelect.value));
+  currentIndex = 0;
+  correctCount = 0;
+
+  for (const state of states) {
+    const path = statePaths.get(state.abbr);
+    path.classList.remove('current', 'correct', 'incorrect');
+    path.setAttribute('aria-label', state.name);
+    const label = stateLabels.get(state.abbr);
+    label?.classList.remove('current', 'correct', 'incorrect');
+  }
+  document.querySelectorAll('.legend-result').forEach((item) => { item.hidden = true; });
+  form.hidden = false;
+  completeMessage.hidden = true;
+  document.querySelector('.question-label').textContent = 'YOUR QUESTION';
+  document.querySelector('.prompt-kicker').textContent = 'What is the capital of';
+  document.querySelector('.prompt-hint').textContent = 'Type the city name below.';
+  stepTotal.textContent = String(roundStates.length);
+  roundSizeLabel.textContent = `${roundStates.length} QUESTIONS · ONE AT A TIME`;
+  showCurrentState({ focusAnswer });
 }
 
 function finishRound() {
@@ -129,12 +288,14 @@ function finishRound() {
   document.querySelector('#final-score').textContent = `${correctCount} / ${roundStates.length}`;
   document.querySelector('#score-note').textContent = `${correctCount} of ${roundStates.length} state capitals correct.`;
   document.querySelector('.question-label').textContent = 'ROUND COMPLETE';
-  document.querySelector('.prompt-kicker').textContent = 'You answered all 10 states';
+  document.querySelector('.prompt-kicker').textContent = `You answered all ${roundStates.length} questions`;
   questionTitle.textContent = 'Nice work!';
   document.querySelector('.prompt-hint').textContent = 'Your answers are marked on the map.';
-  document.querySelector('.step-current').textContent = '10';
-  map.querySelector('#map-title').textContent = 'Map of the United States with all 10 answers marked';
+  document.querySelector('.step-current').textContent = String(roundStates.length).padStart(2, '0');
+  map.querySelector('#map-title').textContent = `Map of the United States with all ${roundStates.length} answers marked`;
 }
+
+questionCountSelect.addEventListener('change', () => startRound({ focusAnswer: false }));
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -165,4 +326,4 @@ nextButton.addEventListener('click', () => {
   showCurrentState();
 });
 
-showCurrentState();
+startRound();
