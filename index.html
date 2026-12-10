@@ -25,7 +25,17 @@
         <h1 id="page-title">Name the capital</h1>
         <p class="intro-copy">A quick practice round for your state capital knowledge.</p>
       </div>
-      <div class="round-chip"><span class="round-chip-icon" aria-hidden="true">✳</span> 10 states · random order</div>
+      <label class="round-chip" for="question-count">
+        <span class="round-chip-icon" aria-hidden="true">✳</span>
+        <span class="round-chip-label">Questions per round</span>
+        <select id="question-count" name="question-count" aria-describedby="question-count-help">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+        </select>
+      </label>
+      <span class="visually-hidden" id="question-count-help">Changing the question count starts a new round.</span>
     </section>
 
     <section class="quiz-card" aria-label="State capital question">
@@ -55,7 +65,7 @@
       <div class="question-column">
         <div class="question-topline">
           <span class="question-label">YOUR QUESTION</span>
-          <span class="step-indicator"><span class="step-current">01</span><span class="step-divider">/</span>10</span>
+          <span class="step-indicator"><span class="step-current">01</span><span class="step-divider">/</span><span id="step-total">10</span></span>
         </div>
         <div class="state-prompt">
           <span class="prompt-kicker">What is the capital of</span>
@@ -85,7 +95,7 @@
     </section>
 
     <footer class="page-footer">
-      <span>10 STATES · ONE AT A TIME</span>
+      <span id="round-size">10 QUESTIONS · ONE AT A TIME</span>
       <span class="footer-right">Built for curious minds <span aria-hidden="true">↗</span></span>
     </footer>
   </main>
